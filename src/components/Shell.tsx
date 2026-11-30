@@ -1,100 +1,65 @@
 import type { ReactNode } from "react";
-import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { countUnread } from "@/lib/engines/notification";
-import { getDlpHealth } from "@/lib/engines/dlp";
-import { getInventoryCounts } from "@/lib/engines/inventory";
-import { getActivityCounts } from "@/lib/engines/activities";
 import { requireSetupGate } from "@/lib/guards/setupGate";
 import { getProfile, getSetupState } from "@/lib/setup/state";
 import { profileComplete } from "@/lib/setup/plan";
 import { allRequiredDone } from "@/lib/setup/tasks";
 import { ShellFrame } from "@/components/ShellFrame";
-import { type NavEntry } from "@/components/SidebarNav";
+import { type NavEntry, type NavGroup, type NavChild } from "@/components/SidebarNav";
 import type { ActorRole } from "@/lib/domain";
 import { personaFor, initialsOf, emailFor, SIGNED_IN_AS } from "@/lib/products/people";
+import {
+  ROLE_ORDER, MODULE_BY_KEY, type RoleKey, type Macro,
+  visibleSubs, labelFor, moduleHref,
+} from "@/lib/rolenav/ia";
 
-/**
- * Admin module navigation — organised into three macro groups by dependency
- * (see the nav revision spec):
- *
- *   CONFIGURE — foundations that must exist before anything operates.
- *   OPERATE   — live queues with statutory clocks.
- *   GOVERN AND REVIEW — oversight, evidence and policy.
- *
- * Macro labels are non-interactive overline text. Two levels only: a section is
- * level 1, a page is level 2; anything deeper is a tab inside the page, never a
- * third nav level. Moving a page here never changes its URL (see the redirect
- * stubs); only its position changes.
- */
-interface NavCounts {
-  openRequests: number;
-  auditOpen: number;
-  maskingPending: number;
-  inventoryGaps: number;
-  activitiesNeedsWork: number;
-  ropaPending: number;
-  escalationsOpen: number;
-  dlpWarn: string | null;
+const INTERNAL_ROLES: RoleKey[] = ["admin", "dpo", "ciso", "grievance_officer", "legal"];
+function asRoleKey(role: ActorRole): RoleKey {
+  return (INTERNAL_ROLES as string[]).includes(role) ? (role as RoleKey) : "admin";
 }
 
 /**
- * Admin-portal navigation (nav restructure spec). Macro groups in use-frequency
- * order: OPERATE (daily) → CONFIGURE (set once) → GOVERN & REVIEW → SETTINGS.
- * Single-item modules (Escalations, Evidence requests, Audit log, Approved policy)
- * are leaf rows directly under their macro label. A parent's badge (shown only
- * when collapsed) is the sum of its children's — so Data Map = 3 + 5 + 3 = 11.
+ * Build the role-filtered, role-ordered sidebar from the master IA
+ * (DPDP_Left_Nav_by_Role_v2.xlsx). Dashboard pins first; Setup shows until
+ * go-live; then the role's ordered modules, grouped under their macro labels in
+ * the role's macro order. A module appears only if the role can see ≥1 child;
+ * Read access renders an eye marker and read-only pages.
  */
-function navGroups(counts: NavCounts, role: ActorRole, showSetup: boolean): NavEntry[] {
-  return [
-    // Setup shows above Home until setup is complete (unified-nav §3.1).
-    ...(showSetup ? [{ key: "setup", label: "Setup", href: "/setup", ready: true } as NavEntry] : []),
-    { key: "home", label: "Home", href: "/home", ready: true },
-    { key: "my-work", label: "My work", href: "/my-work", ready: true },
+function navForRole(role: RoleKey, showSetup: boolean): NavEntry[] {
+  const out: NavEntry[] = [];
+  if (showSetup) out.push({ key: "setup", label: "Getting started", href: "/setup", ready: true } as NavGroup);
+  out.push({ key: "home", label: "Dashboard", href: "/home", ready: true } as NavGroup);
 
-    // ---- OPERATE ----
-    { section: "Operate" },
-    { key: "requests", label: "Requests", href: "/requests", ready: true, badge: counts.openRequests || undefined, badgeLabel: `${counts.openRequests} open requests` },
-    { key: "cases", label: "Cases", href: "/cases", ready: true },
-    { key: "breaches", label: "Breaches", href: "/breaches", ready: true },
-    { key: "access", label: "Access changes", href: "/access/changes", ready: true },
-
-    // ---- CONFIGURE ----
-    { section: "Configure" },
-    {
-      key: "data-map", label: "Data Map", href: "/data-map/inventory", ready: true,
-      children: [
-        { href: "/data-map/inventory", label: "Data inventory", ready: true, badge: counts.inventoryGaps || undefined, badgeLabel: `${counts.inventoryGaps} inventory gaps` },
-        { href: "/data-map/activities", label: "Activities", ready: true, badge: counts.activitiesNeedsWork || undefined, badgeLabel: `${counts.activitiesNeedsWork} activities need work` },
-        { href: "/data-map/purposes", label: "Purposes", ready: true },
-        { href: "/data-map/processors", label: "Processors", ready: true },
-        { href: "/data-map/flow", label: "Data flow", ready: true },
-      ],
-    },
-    {
-      key: "data-protection", label: "Data Protection", href: "/data-protection/rules", ready: true,
-      children: [
-        { href: "/data-protection/rules", label: "Protection rules", ready: true, badge: role === "dpo" ? counts.maskingPending : undefined },
-        { href: "/data-protection/retention", label: "Retention", ready: true },
-      ],
-    },
-    {
-      key: "consent", label: "Consent & Notices", href: "/consent/notices", ready: true,
-      children: [
-        { href: "/consent/notices", label: "Notices", ready: true },
-        { href: "/consent/collection-points", label: "Collection points", ready: true },
-        { href: "/consent/records", label: "Consent records", ready: true },
-      ],
-    },
-    { key: "workflows", label: "Workflows", href: "/workflows", ready: true },
-
-    // ---- GOVERN & REVIEW ----
-    { section: "Govern & review" },
-    { key: "approvals", label: "Approvals", href: "/approvals", ready: true },
-    { key: "escalations", label: "Escalations", href: "/escalations", ready: true, badge: counts.escalationsOpen || undefined, badgeLabel: `${counts.escalationsOpen} open escalations` },
-    { key: "audit", label: "Audit log", href: "/audit", ready: true },
-    { key: "reports", label: "Reports", href: "/reports", ready: true },
-  ];
+  let currentMacro: Macro | null = null;
+  for (const item of ROLE_ORDER[role]) {
+    const m = MODULE_BY_KEY[item.key];
+    if (!m) continue;
+    if (m.macro !== currentMacro) {
+      out.push({ section: m.macro });
+      currentMacro = m.macro;
+    }
+    const label = labelFor(m, role);
+    if (m.subs) {
+      const subs = visibleSubs(m, role);
+      if (subs.length === 0) continue;
+      const children: NavChild[] = subs.map((s) => ({
+        href: s.href, label: s.label, ready: true, read: s.access[role] === "Read",
+      }));
+      out.push({
+        key: m.key, label, href: moduleHref(m, role), ready: true,
+        badge: item.badge, badgeLabel: item.badgeLabel, children,
+      });
+    } else {
+      const lv = m.leafAccess?.[role] ?? "—";
+      if (lv === "—") continue;
+      out.push({
+        key: m.key, label, href: m.leafHref ?? "/home", ready: true,
+        badge: item.badge, badgeLabel: item.badgeLabel, read: lv === "Read",
+      });
+    }
+  }
+  return out;
 }
 
 export async function Shell({
@@ -112,45 +77,25 @@ export async function Shell({
   await requireSetupGate(active);
 
   const session = await getSession();
-  const [openRequests, unread, auditOpen, maskingPending, invCounts, actCounts, ropaPending, escalationsOpen, dlpHealth] = await Promise.all([
-    db.dataPrincipalRequest.count({
-      where: { status: { notIn: ["closed", "rejected"] } },
-    }),
+  const [unread, setupProfile, setupState] = await Promise.all([
     countUnread(session.role),
-    // Audit & Escalation queue badge: open evidence requests awaiting action.
-    db.evidenceRequest.count({ where: { status: { notIn: ["fulfilled", "resolved", "closed"] } } }),
-    // Masking policy badge (shown to the DPO only): proposals awaiting a decision.
-    db.maskingChangeRequest.count({ where: { status: "pending" } }),
-    // Data inventory badge = the "Needs attention" count, from the SAME readiness
-    // derivation the inventory page uses (one source of truth).
-    getInventoryCounts(),
-    // Processing activities badge = the needs-work count, same source as the list.
-    getActivityCounts(),
-    // ROPA badge: pending ROPA recommendations awaiting a DPO decision.
-    db.ropaSuggestion.count({ where: { status: "pending" } }),
-    // Escalations badge (Govern & Review): open escalations awaiting a decision.
-    db.escalation.count({ where: { status: "open" } }),
-    // DLP connection health → the warning on Data inventory.
-    getDlpHealth(),
+    getProfile(),
+    getSetupState(),
   ]);
-  const inventoryGaps = invCounts.attention;
-  const activitiesNeedsWork = actCounts.needsWork;
 
-  // Setup leaf shows above Home until every required task is done.
-  const [setupProfile, setupState] = await Promise.all([getProfile(), getSetupState()]);
+  // Setup leaf ("Getting started") shows above Dashboard until go-live is done.
   const showSetup = profileComplete(setupProfile) && !allRequiredDone(setupState);
 
   // Avatar + identity follow the Acting-as persona (switcher-revision §4.3); the
-  // account menu shows the real signed-in user separately. dlpHealth drives the
-  // on-page banner on Data inventory only — no second sidebar icon.
+  // account menu shows the real signed-in user separately. The sidebar is built
+  // from the role-driven master IA (DPDP_Left_Nav_by_Role_v2.xlsx).
   const persona = personaFor(session.role);
   const name = persona.name;
   const email = emailFor(name);
-  void dlpHealth;
 
   return (
     <ShellFrame
-      nav={navGroups({ openRequests, auditOpen, maskingPending, inventoryGaps, activitiesNeedsWork, ropaPending, escalationsOpen, dlpWarn: null }, session.role, showSetup)}
+      nav={navForRole(asRoleKey(session.role), showSetup)}
       active={active}
       initials={initialsOf(name)}
       name={name}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity, AlertTriangle, BarChart3, Bell, Building2, Boxes, CalendarClock,
-  ChevronUp, ClipboardCheck, ClipboardList, Cookie, Database, FileCheck2,
+  ChevronUp, ClipboardCheck, ClipboardList, Cookie, Database, Eye, FileCheck2,
   FileSearch, FileText, Fingerprint, FlaskConical, Gauge, Globe, Handshake,
   Inbox, KeyRound, Languages, LayoutDashboard, Link2, ListChecks, Lock, Map,
   MapPin, Plug, RefreshCw, Rocket, ScanSearch, Scale, Settings, Shield,
@@ -119,8 +119,8 @@ function childIcon(label: string): LucideIcon {
 }
 
 export type NavChild =
-  | { href: string; label: string; ready: boolean; badge?: number; badgeLabel?: string; warn?: string | null; heading?: never }
-  | { heading: string; href?: never; label?: never; ready?: never; badge?: never; badgeLabel?: never; warn?: never };
+  | { href: string; label: string; ready: boolean; badge?: number; badgeLabel?: string; warn?: string | null; read?: boolean; heading?: never }
+  | { heading: string; href?: never; label?: never; ready?: never; badge?: never; badgeLabel?: never; warn?: never; read?: never };
 
 export interface NavGroup {
   key: string;
@@ -135,6 +135,8 @@ export interface NavGroup {
   footer?: boolean;
   /** Show a lock marker — a governance page Admin can read but not edit. */
   locked?: boolean;
+  /** Read-only for this role — render an eye marker (nav by role). */
+  read?: boolean;
 }
 
 export type NavSection = { section: string };
@@ -206,7 +208,7 @@ export function SidebarNav({
       return next;
     });
 
-  const renderItem = (href: string, label: string, Icon: LucideIcon, ready: boolean, opts: { badge?: number; badgeLabel?: string; warn?: string | null; locked?: boolean } = {}) => {
+  const renderItem = (href: string, label: string, Icon: LucideIcon, ready: boolean, opts: { badge?: number; badgeLabel?: string; warn?: string | null; locked?: boolean; read?: boolean } = {}) => {
     const showBadge = opts.badge !== undefined && opts.badge > 0;
     const badgeText = showBadge ? (opts.badge! > 99 ? "99+" : String(opts.badge)) : "";
     const badgeName = opts.badgeLabel ?? (showBadge ? `${opts.badge}` : undefined);
@@ -228,6 +230,7 @@ export function SidebarNav({
           </span>
         )}
         {opts.locked && <span className="nav-lock" title="Set by DPO/CISO"><Lock strokeWidth={1.7} /></span>}
+        {opts.read && !opts.locked && <span className="nav-eye" title="Read-only for your role"><Eye strokeWidth={1.7} /></span>}
         {showBadge && <span className="count" aria-label={badgeName}>{badgeText}</span>}
       </Link>
     ) : (
@@ -242,7 +245,7 @@ export function SidebarNav({
     const hasChildren = (group.children?.length ?? 0) > 0;
     if (!hasChildren) {
       const Icon = GROUP_ICON[group.key] ?? childIcon(group.label);
-      return <div key={group.key}>{renderItem(group.href, group.label, Icon, group.ready, { badge: group.badge, badgeLabel: group.badgeLabel, warn: group.warn, locked: group.locked })}</div>;
+      return <div key={group.key}>{renderItem(group.href, group.label, Icon, group.ready, { badge: group.badge, badgeLabel: group.badgeLabel, warn: group.warn, locked: group.locked, read: group.read })}</div>;
     }
     // When collapsed, every group renders open (headers are hidden by CSS).
     const isOpen = collapsed ? true : open[group.key] ?? false;
@@ -267,7 +270,7 @@ export function SidebarNav({
         <div className="nav-group-items">
           {(group.children ?? []).map((child) =>
             child.heading !== undefined ? null : (
-              <div key={child.href}>{renderItem(child.href, child.label, childIcon(child.label), child.ready, { badge: child.badge, badgeLabel: child.badgeLabel, warn: child.warn })}</div>
+              <div key={child.href}>{renderItem(child.href, child.label, childIcon(child.label), child.ready, { badge: child.badge, badgeLabel: child.badgeLabel, warn: child.warn, read: child.read })}</div>
             ),
           )}
         </div>
