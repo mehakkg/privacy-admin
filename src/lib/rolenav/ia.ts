@@ -63,10 +63,11 @@ export const MODULES: Module[] = [
     key: "grievances", macro: "OPERATE", label: "Grievances", isNew: true,
     basis: "Grievance Officer's home — 34 tasks with no nav home today. Queue sorted by 90-day deadline (Rule 14(3)).",
     subs: [
-      { key: "cases", label: "Cases", href: "/cases", access: acc("—", "Read", "—", "Full", "—") },
-      { key: "appeals", label: "Appeals", href: "/module/grievances/appeals", access: acc("—", "Read", "—", "Full", "—"), isNew: true },
-      { key: "board-escalations", label: "Board escalations", href: "/module/grievances/board-escalations", access: acc("—", "Read", "—", "Full", "—"), isNew: true },
-      { key: "response-templates", label: "Response templates", href: "/module/grievances/response-templates", access: acc("—", "Read", "—", "Full", "—"), isNew: true },
+      { key: "cases", label: "Cases", href: "/grievances", access: acc("—", "Read", "—", "Full", "—") },
+      { key: "appeals", label: "Appeals", href: "/grievances/appeals", access: acc("—", "Read", "—", "Full", "—") },
+      { key: "board", label: "Board packs", href: "/grievances/board", access: acc("—", "Read", "—", "Full", "—") },
+      { key: "reports", label: "Reports", href: "/grievances/reports", access: acc("—", "Read", "—", "Full", "—") },
+      { key: "settings", label: "Response period", href: "/grievances/settings", access: acc("—", "Author", "—", "Read", "—") },
     ],
   },
   {

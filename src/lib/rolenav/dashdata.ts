@@ -134,10 +134,10 @@ export const ROLE_DASH: Record<RoleKey, RoleDash> = {
     ],
     inboxTitle: "Cases closest to the 90-day deadline",
     inbox: [
-      { title: "Resolve grievance", sub: "GR-1019 · Aditya Shah · denial-driven", lane: "Grievance", laneTone: "red", sla: "6d", slaTone: "red", href: "/cases", cta: "Open" },
-      { title: "Chase Admin for audit evidence", sub: "EVD-093 · stalled 2 days", lane: "Evidence", laneTone: "yellow", sla: "stalled", slaTone: "yellow", href: "/audit-trail/evidence", cta: "Chase" },
-      { title: "Draft appeal response", sub: "GR-1004 · cite legal ground", lane: "Appeal", laneTone: "blue", sla: "9d", slaTone: "muted", href: "/module/grievances/appeals", cta: "Draft" },
-      { title: "Compile Board escalation", sub: "GR-0990 · completeness check", lane: "Board", laneTone: "gray", sla: "12d", slaTone: "muted", href: "/module/grievances/board-escalations", cta: "Compile" },
+      { title: "Resolve grievance", sub: "GRV-2026-0377 · Anjali Rao · consent withdrawal", lane: "Grievance", laneTone: "red", sla: "4d", slaTone: "red", href: "/grievances", cta: "Open" },
+      { title: "Chase Admin for audit evidence", sub: "GRV-2026-0390 · stalled 12 days", lane: "Evidence", laneTone: "yellow", sla: "stalled", slaTone: "yellow", href: "/grievances", cta: "Chase" },
+      { title: "Draft appeal response", sub: "GRV-2026-0455 · cite legal ground", lane: "Appeal", laneTone: "blue", sla: "9d", slaTone: "muted", href: "/grievances/appeals", cta: "Draft" },
+      { title: "Compile Board pack", sub: "GRV-2026-0311 · completeness check", lane: "Board", laneTone: "gray", sla: "12d", slaTone: "muted", href: "/grievances/board", cta: "Compile" },
     ],
     panels: [
       { title: "Stalled — waiting on another team", kind: "list", rows: [

@@ -23,7 +23,7 @@ export const PERSONAS: Persona[] = [
   { name: "Ritu Nair", role: "admin", roleLabel: "Admin", products: ["privacy", "tprm", "dlp", "iam"] },
   { name: "Kavita Menon", role: "dpo", roleLabel: "DPO", products: ["privacy", "tprm"] },
   { name: "Arvind Rao", role: "ciso", roleLabel: "CISO", products: ["privacy", "dlp", "iam"] },
-  { name: "Sanjay Iyer", role: "grievance_officer", roleLabel: "Grievance Officer", products: ["privacy"] },
+  { name: "Farah Siddiqui", role: "grievance_officer", roleLabel: "Grievance Officer", products: ["privacy"] },
   { name: "Neha Kapoor", role: "legal", roleLabel: "Legal / Procurement", products: ["privacy", "tprm"] },
 ];
 
