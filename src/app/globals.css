@@ -5656,18 +5656,18 @@ input[type="checkbox"], input[type="radio"] { accent-color: #111827; }
 .gr-roletag { font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; vertical-align: 3px; margin-left: 6px; }
 .gr-id { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
 
-/* KPI cards (click to filter) */
+/* KPI cards (click to filter) — matches the role-dashboard KPI card (.rd-kpi) */
 .gr-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.gr-kpi { text-align: left; border: 1px solid var(--border); border-radius: 11px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; background: var(--card, #fff); border-left: 3px solid var(--border); cursor: pointer; }
+.gr-kpi { text-align: left; border: 1px solid var(--border); border-radius: 11px; padding: 13px 14px; display: flex; flex-direction: column; gap: 2px; background: var(--card, #fff); border-top: 3px solid var(--border); cursor: pointer; }
 .gr-kpi:hover { border-color: var(--muted); }
-.gr-kpi.on { box-shadow: 0 0 0 2px var(--accent) inset; border-left-color: var(--accent); }
-.gr-kpi.red { border-left-color: var(--red, #dc2626); }
-.gr-kpi.yellow { border-left-color: var(--yellow, #eab308); }
-.gr-kpi.blue { border-left-color: var(--accent, #2563eb); }
-.gr-kpi-v { font-size: 24px; font-weight: 700; line-height: 1; }
+.gr-kpi.on { box-shadow: 0 0 0 2px var(--accent) inset; }
+.gr-kpi.red { border-top-color: var(--red, #dc2626); }
+.gr-kpi.yellow { border-top-color: var(--yellow, #eab308); }
+.gr-kpi.blue { border-top-color: var(--accent, #2563eb); }
+.gr-kpi-v { font-size: 26px; font-weight: 700; line-height: 1.05; }
 .gr-kpi.red .gr-kpi-v { color: var(--red-text, #b42318); }
 .gr-kpi-sub { font-size: 13px; font-weight: 600; color: var(--muted); }
-.gr-kpi-l { font-size: 12px; color: var(--muted); }
+.gr-kpi-l { font-size: 12.5px; font-weight: 600; }
 
 /* filter bar */
 .gr-filterbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -5813,3 +5813,5 @@ input[type="checkbox"], input[type="radio"] { accent-color: #111827; }
 .gr-dpstep-i.on .gr-dpstep-dot { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent-600,#1d4ed8); }
 
 @media (max-width: 900px) { .gr-ruling { grid-template-columns: 1fr; } }
+
+.gr-dpstep-empty { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid #cbd5e1; display: block; }

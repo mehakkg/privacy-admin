@@ -61,7 +61,7 @@ export function DPGrievances() {
             <div className="gr-dpstep">
               {STEPS.map((s, i) => (
                 <div key={s} className={`gr-dpstep-i ${i < stepIdx ? "done" : i === stepIdx ? "on" : ""}`}>
-                  <span className="gr-dpstep-dot">{i < stepIdx ? <Check size={11} /> : i === stepIdx ? <CircleDot size={11} /> : i + 1}</span>{s}
+                  <span className="gr-dpstep-dot">{i < stepIdx ? <Check size={11} /> : i === stepIdx ? <CircleDot size={11} /> : <span className="gr-dpstep-empty" />}</span>{s}
                 </div>
               ))}
             </div>
