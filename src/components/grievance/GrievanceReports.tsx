@@ -1,4 +1,7 @@
-import { AlertTriangle, ArrowRight } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, X, Check } from "lucide-react";
 import { REPORT, CLUSTERS, FINDINGS, type FindingStatus } from "@/lib/grievance/data";
 
 const findingTone: Record<FindingStatus, string> = { Raised: "blue", Accepted: "yellow", Rejected: "red", Fixed: "green", Verified: "green" };
@@ -6,6 +9,8 @@ const barMax = Math.max(...REPORT.categories.map((c) => c.value));
 
 /** S7 — Systemic reporting (7.1 report + 7.2 clusters + 7.4 findings tracker). Each case measured against its own deadline. */
 export function GrievanceReports() {
+  const [finding, setFinding] = useState<null | (typeof CLUSTERS)[number]>(null);
+  const [sent, setSent] = useState(false);
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="gr-head">
@@ -59,7 +64,7 @@ export function GrievanceReports() {
               </div>
               <span className="cell-sub">{c.system} · {c.period}</span>
               <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>{c.samples.map((s) => <span key={s} className="gr-samplechip">{s}</span>)}</div>
-              {!c.findingOpen && <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn sec cm-mini">Create finding</button></div>}
+              {!c.findingOpen && <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn sec cm-mini" onClick={() => { setFinding(c); setSent(false); }}>Create finding</button></div>}
             </div>
           ))}
         </div>
@@ -86,6 +91,32 @@ export function GrievanceReports() {
           </table>
         </div>
       </div>
+
+      {/* 7.3 systemic finding form */}
+      {finding && (
+        <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) setFinding(null); }}>
+          <div className="modal std-modal" role="dialog" aria-modal="true" style={{ width: 640, maxWidth: "96vw" }}>
+            <div className="std-modal-head"><h3 style={{ margin: 0 }}>Systemic finding</h3><button className="icon-btn" onClick={() => setFinding(null)}><X size={16} /></button></div>
+            <div className="std-modal-body stack" style={{ gap: 12 }}>
+              {sent ? (
+                <div className="cm-gate ok"><Check size={16} /> Finding sent to the DPO with status Raised. Tracked below.</div>
+              ) : (
+                <>
+                  <label className="gr-field"><span className="gr-lab">Title</span><input className="input" defaultValue={finding.title} /></label>
+                  <div className="gr-field"><span className="gr-lab">Linked cases ({finding.samples.length})</span><div className="row" style={{ gap: 4, flexWrap: "wrap" }}>{finding.samples.map((s) => <span key={s} className="gr-samplechip">{s}</span>)}</div></div>
+                  <label className="gr-field"><span className="gr-lab">Root cause</span><textarea className="input" rows={2} defaultValue={`Recurring in ${finding.system}`} /></label>
+                  <label className="gr-field"><span className="gr-lab">Recommendation</span><input className="input" defaultValue="Fix consent-withdrawal sync to the marketing platform" /></label>
+                  <div className="grid-2" style={{ gap: 12 }}>
+                    <label className="gr-field"><span className="gr-lab">Proposed owner</span><select className="input"><option>CISO · Arvind Rao</option><option>Admin · Ritu Nair</option></select></label>
+                    <label className="gr-field"><span className="gr-lab">Affected system</span><input className="input" defaultValue={finding.system} /></label>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="std-modal-foot">{sent ? <button className="btn primary" onClick={() => setFinding(null)}>Done</button> : <><button className="btn" onClick={() => setFinding(null)}>Save draft</button><button className="btn primary" onClick={() => setSent(true)}>Send to DPO</button></>}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

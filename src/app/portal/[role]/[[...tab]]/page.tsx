@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PortalShell } from "@/components/portal/PortalShell";
+import { DPGrievances } from "@/components/grievance/DPGrievances";
 import { PORTALS, type PortalKey } from "@/lib/rolenav/portals";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,16 @@ export default async function PortalPage({ params }: { params: Promise<{ role: s
   const portal = PORTALS[role as PortalKey];
   const tabKey = tab?.[0] ?? "home";
   const navItem = portal.nav.find((n) => n.key === tabKey);
+
+  // Real Data Principal grievances surface (1.1 / 1.2 / 5.1)
+  if (role === "principal" && tabKey === "grievances") {
+    return (
+      <PortalShell portal={portal} activeKey="grievances">
+        <div className="pt-hero"><p className="dh-kicker">{portal.title}</p></div>
+        <DPGrievances />
+      </PortalShell>
+    );
+  }
 
   if (tabKey !== "home" && navItem) {
     return (

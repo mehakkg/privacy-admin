@@ -221,6 +221,64 @@ export const CLUSTERS = [
   { id: "CL-2", cases: 4, title: "Slow erasure in archive tier", system: "Archive", period: "Oct–Dec", samples: ["GRV-2026-0390", "GRV-2026-0412"], findingOpen: true },
 ];
 
+/* ------------------------------------------------------------------ */
+/* SH4 — Admin/DPO "Grievance tasks" inbox                             */
+/* ------------------------------------------------------------------ */
+export type TaskType = "Fact-check" | "Evidence" | "Execution" | "Ruling";
+export type TaskStatus = "New" | "In progress" | "Partially complete" | "Overdue" | "Complete" | "Escalated";
+export interface InboxTask {
+  id: string; caseId: string; type: TaskType; question: string; due: string;
+  status: TaskStatus; assigneeRole: "Admin" | "DPO"; systems?: SystemRow[];
+}
+export const INBOX_TASKS: InboxTask[] = [
+  { id: "GT-7781", caseId: "GRV-2026-0412", type: "Execution", question: "Suppress Rahul Desai in marketing platform and erase across all systems.", due: "5 Dec", status: "Partially complete", assigneeRole: "Admin",
+    systems: [
+      { name: "CRM", state: "Fully verified", detail: "API confirmation" },
+      { name: "Data warehouse", state: "Fully verified", detail: "Purge confirmed" },
+      { name: "Archive", state: "Partially complete", detail: "Archive job failed, retrying" },
+      { name: "Processor: ShopEase Platform", state: "Pending", detail: "Awaiting evidence" },
+    ] },
+  { id: "GT-7774", caseId: "GRV-2026-0390", type: "Evidence", question: "Show when marketing sharing stopped for customer 66190.", due: "6 Dec", status: "New", assigneeRole: "Admin" },
+  { id: "GT-7769", caseId: "GRV-2026-0377", type: "Fact-check", question: "Confirm consent-withdrawal timestamp for customer 51233.", due: "4 Dec", status: "Overdue", assigneeRole: "Admin" },
+  { id: "GT-7760", caseId: "GRV-2026-0351", type: "Ruling", question: "Erasure vs 7-year lending retention — rule by data category.", due: "7 Dec", status: "Escalated", assigneeRole: "DPO" },
+];
+
+/* 4.1 — DPO conflict ruling */
+export const RULING = {
+  caseId: "GRV-2026-0351", complainant: "Imran Qureshi", dayOf: 9, periodDays: 30,
+  adminNote: "Home loan closed 2024; lending regulation requires 7-year retention.",
+  request: "Erase all personal data — customer 40881",
+  rows: [
+    { category: "Loan records", decision: "Retain" as "Retain" | "Erase", reason: "" },
+    { category: "Marketing profile", decision: "Erase" as "Retain" | "Erase", reason: "" },
+    { category: "App analytics", decision: "Erase" as "Retain" | "Erase", reason: "" },
+  ],
+};
+
+/* Data Principal portal — 1.2 the DP's own grievances */
+export const DP_GRIEVANCES = [
+  { id: "GRV-2026-0412", category: "Erasure", status: "Under review" as "Received" | "Under review" | "Responded", received: "2 Dec 2026, 14:32", due: "1 Jan 2027", step: 1, canAppeal: false },
+  { id: "GRV-2026-0311", category: "Erasure", status: "Responded" as "Received" | "Under review" | "Responded", received: "21 Oct 2026, 09:00", due: "20 Nov 2026", step: 2, canAppeal: true, outcome: "Denied — loan records retained (S.12(3))" },
+];
+export const DP_DENIED_REQUEST = { id: "REQ-2026-1187", type: "Erasure", denied: "2 Dec 2026", reason: "Some records are under a statutory retention duty." };
+
+/* 2.1 — Alerts */
+export interface Alert { id: string; severity: "red" | "amber" | "blue"; text: string; caseId: string; unread: boolean; breach?: boolean }
+export const ALERTS: Alert[] = [
+  { id: "a1", severity: "red", text: "GRV-2026-0351 passed its 30-day deadline", caseId: "GRV-2026-0351", unread: true, breach: true },
+  { id: "a2", severity: "red", text: "GRV-2026-0377 reached red · 4 days left", caseId: "GRV-2026-0377", unread: true },
+  { id: "a3", severity: "amber", text: "Auto-escalated to Kavita Menon · day 18 of 30", caseId: "GRV-2026-0404", unread: true },
+  { id: "a4", severity: "amber", text: "Admin task overdue · GRV-2026-0390", caseId: "GRV-2026-0390", unread: false },
+];
+
+/* 3.2 — Principal history (SH2 side panel) */
+export const PRINCIPAL_HISTORY = [
+  { t: "14 Nov 2026", type: "Consents", what: "Consent withdrawn — Marketing communications" },
+  { t: "25 Nov 2026", type: "Audit", what: "Outbound call logged — Marketing platform" },
+  { t: "28 Nov 2026", type: "Requests", what: "Erasure request REQ-2026-1187 submitted" },
+  { t: "2 Dec 2026", type: "Processors", what: "Deletion instruction sent — ShopEase Platform" },
+];
+
 export type FindingStatus = "Raised" | "Accepted" | "Rejected" | "Fixed" | "Verified";
 export interface Finding { id: string; title: string; status: FindingStatus; owner: string; cases: number; recommendation: string; repeats?: string }
 export const FINDINGS: Finding[] = [

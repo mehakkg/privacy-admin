@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Plus, X, Clock, ArrowRight } from "lucide-react";
-import { CASES, kpis, VIEW_LABEL, PUBLISHED_PERIOD, GO, type SavedView, type CaseRow, type Tier } from "@/lib/grievance/data";
+import { Search, Plus, X, Clock, ArrowRight, Bell, AlertTriangle, Mail } from "lucide-react";
+import { CASES, kpis, VIEW_LABEL, PUBLISHED_PERIOD, ALERTS, type SavedView, type CaseRow, type Tier } from "@/lib/grievance/data";
 
 const tierClass: Record<Tier, string> = { red: "red", amber: "amber", green: "green" };
 const statusTone: Record<string, string> = {
@@ -17,7 +17,11 @@ export function GrievanceQueue() {
   const [kpiFilter, setKpiFilter] = useState<null | "red" | "waiting" | "breached" | "week">(null);
   const [cat, setCat] = useState("");
   const [logOpen, setLogOpen] = useState(false);
+  const [dupOpen, setDupOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [draft, setDraft] = useState<CaseRow | null>(null);
   const k = kpis();
+  const unread = ALERTS.filter((a) => a.unread).length;
 
   const rows = useMemo(() => {
     let r = CASES.filter((c) => c.views.includes(view));
@@ -31,7 +35,7 @@ export function GrievanceQueue() {
     return [...r].sort((a, b) => a.daysLeft - b.daysLeft);
   }, [view, kpiFilter, cat, q]);
 
-  const open = (c: CaseRow) => !c.draft && router.push(`/grievances/${c.id}`);
+  const open = (c: CaseRow) => c.draft ? setDraft(c) : router.push(`/grievances/${c.id}`);
 
   return (
     <div className="stack" style={{ gap: 16 }}>
@@ -41,7 +45,13 @@ export function GrievanceQueue() {
           <h1 className="inv-title" style={{ margin: 0 }}>Grievances <span className="gr-roletag">Grievance Officer</span></h1>
           <p className="cell-sub" style={{ margin: 0 }}>Every open grievance, ordered by how close it is to Meridian’s published {PUBLISHED_PERIOD}-day deadline, with who holds it now.</p>
         </div>
-        <button className="btn primary" onClick={() => setLogOpen(true)}><Plus size={15} /> Log grievance</button>
+        <div className="row" style={{ gap: 8, alignItems: "center", position: "relative" }}>
+          <button className="gr-bell" onClick={() => setAlertsOpen((o) => !o)} aria-label={`${unread} alerts`}>
+            <Bell size={17} />{unread > 0 && <span className="gr-bell-dot">{unread}</span>}
+          </button>
+          {alertsOpen && <AlertsPanel onClose={() => setAlertsOpen(false)} onOpen={(id) => { setAlertsOpen(false); router.push(`/grievances/${id}`); }} />}
+          <button className="btn primary" onClick={() => setLogOpen(true)}><Plus size={15} /> Log grievance</button>
+        </div>
       </div>
 
       {/* KPI cards */}
@@ -108,13 +118,77 @@ export function GrievanceQueue() {
         </table>
       </div>
 
-      {logOpen && <LogGrievanceModal onClose={() => setLogOpen(false)} />}
+      {logOpen && <LogGrievanceModal onClose={() => setLogOpen(false)} onDup={() => { setLogOpen(false); setDupOpen(true); }} />}
+      {dupOpen && <DuplicateDialog onClose={() => setDupOpen(false)} />}
+      {draft && <DraftReviewDrawer draft={draft} onClose={() => setDraft(null)} onConfirm={() => { setDraft(null); router.push("/grievances/GRV-2026-0412"); }} />}
+    </div>
+  );
+}
+
+/** 2.1 — Alerts panel (header bell). */
+function AlertsPanel({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
+  return (
+    <>
+      <div className="gr-pop-scrim" onClick={onClose} />
+      <div className="gr-pop" style={{ width: 380 }} role="dialog">
+        <div className="gr-pop-head"><strong>Alerts</strong><button className="icon-btn" onClick={onClose}><X size={14} /></button></div>
+        <ul className="gr-alerts">
+          {ALERTS.map((a) => (
+            <li key={a.id} className={`${a.severity}${a.unread ? " unread" : ""}`} onClick={() => onOpen(a.caseId)}>
+              <span className={`gr-alert-ic ${a.severity}`}><AlertTriangle size={13} /></span>
+              <span className="stack" style={{ gap: 1, flex: 1 }}><span style={{ fontSize: 13 }}>{a.text}</span><span className="cell-sub">{a.caseId}</span></span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+/** 1.5 — Possible duplicate dialog. */
+function DuplicateDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal std-modal" role="dialog" aria-modal="true" style={{ width: 720, maxWidth: "96vw" }}>
+        <div className="std-modal-head"><h3 style={{ margin: 0 }}>Possible duplicate</h3><button className="icon-btn" onClick={onClose}><X size={16} /></button></div>
+        <div className="std-modal-body stack" style={{ gap: 12 }}>
+          <p className="cell-sub" style={{ margin: 0 }}>This complaint matches an open one by identifier and category within 30 days. Merging keeps both receipt stamps — the earliest drives the clock.</p>
+          <div className="grid-2" style={{ gap: 12 }}>
+            <div className="gr-panel done"><span className="gr-k">Existing · earliest receipt</span><div style={{ fontWeight: 600 }}>GRV-2026-0412 · Rahul Desai</div><span className="cell-sub">Erasure · received 2 Dec 2026, 14:32</span></div>
+            <div className="gr-panel"><span className="gr-k">New</span><div style={{ fontWeight: 600 }}>Rahul Desai</div><span className="cell-sub">Erasure · received 4 Dec 2026, 10:10</span></div>
+          </div>
+        </div>
+        <div className="std-modal-foot"><button className="btn" onClick={onClose}>Keep separate</button><button className="btn primary" onClick={onClose}>Merge into GRV-2026-0412</button></div>
+      </div>
+    </div>
+  );
+}
+
+/** 1.4 — Draft intake review (email-parsed draft). */
+function DraftReviewDrawer({ draft, onClose, onConfirm }: { draft: CaseRow; onClose: () => void; onConfirm: () => void }) {
+  return (
+    <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <aside className="mp-drawer" role="dialog" style={{ width: 600, maxWidth: "96vw" }}>
+        <div className="mp-drawer-head"><strong>Draft · {draft.id}</strong><span className="pill yellow">Low match</span><button className="icon-btn" onClick={onClose} style={{ marginLeft: "auto" }}><X size={16} /></button></div>
+        <div className="mp-drawer-body stack" style={{ gap: 12, padding: 18, overflow: "auto" }}>
+          <div className="gr-panel"><span className="gr-k"><Mail size={12} style={{ verticalAlign: -1 }} /> Raw email</span><p style={{ margin: "4px 0 0", fontSize: 13 }}>“I withdrew consent weeks ago but I’m still getting marketing texts. Please stop and delete my data.” — priya@example.com, 11 Nov 07:22</p></div>
+          <div className="grid-2" style={{ gap: 12 }}>
+            <label className="gr-field"><span className="gr-lab">Suggested principal</span><input className="input" defaultValue="Priya Shah (priya@example.com)" /></label>
+            <label className="gr-field"><span className="gr-lab">Suggested category</span><select className="input" defaultValue="Consent withdrawal"><option>Consent withdrawal</option><option>Erasure</option><option>Other</option></select></label>
+          </div>
+          <p className="cell-sub" style={{ margin: 0 }}>On confirm, the email received time (11 Nov 07:22) becomes the receipt stamp.</p>
+        </div>
+        <div className="mp-drawer-foot" style={{ padding: 12, borderTop: "1px solid var(--border)", display: "flex", gap: 8, justifyContent: "flex-end" }}>
+          <button className="btn sec">Not a grievance</button>
+          <button className="btn primary" onClick={onConfirm}>Confirm as case</button>
+        </div>
+      </aside>
     </div>
   );
 }
 
 /** 1.3 — Log grievance (staff multi-channel intake). */
-function LogGrievanceModal({ onClose }: { onClose: () => void }) {
+function LogGrievanceModal({ onClose, onDup }: { onClose: () => void; onDup: () => void }) {
   const [channel, setChannel] = useState("Branch");
   return (
     <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -135,7 +209,7 @@ function LogGrievanceModal({ onClose }: { onClose: () => void }) {
           <label className="gr-field"><span className="gr-lab">Description</span><textarea className="input" rows={3} placeholder="What the customer is complaining about" /></label>
           <p className="cm-impact"><Clock size={13} /> Logged by Priya Shah · entry time stamped by system. Receipt time drives the {PUBLISHED_PERIOD}-day clock.</p>
         </div>
-        <div className="std-modal-foot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={onClose}>Log grievance</button></div>
+        <div className="std-modal-foot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={onDup}>Log grievance</button></div>
       </div>
     </div>
   );

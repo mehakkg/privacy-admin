@@ -2,8 +2,8 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowLeft, Lock, Clock, Check, X, CircleDot, ShieldCheck, AlertTriangle, Paperclip, Plus, FileText } from "lucide-react";
-import { CASE, closeChecklist, PUBLISHED_PERIOD, ESCALATION, type ThreeState, type SystemRow } from "@/lib/grievance/data";
+import { ArrowLeft, Lock, Clock, Check, X, CircleDot, ShieldCheck, AlertTriangle, Paperclip, Plus, FileText, History, Undo2 } from "lucide-react";
+import { CASE, closeChecklist, PUBLISHED_PERIOD, ESCALATION, PRINCIPAL_HISTORY, type ThreeState, type SystemRow } from "@/lib/grievance/data";
 
 const stateTone: Record<ThreeState, string> = { "Pending": "gray", "Partially complete": "yellow", "Fully verified": "green" };
 const TABS = ["Overview", "Timeline", "Tasks", "Evidence", "Responses", "Audit log"] as const;
@@ -22,6 +22,8 @@ export function CaseWorkspace() {
   const [closeOpen, setCloseOpen] = useState(false);
   const [denyOpen, setDenyOpen] = useState(false);
   const [sealOpen, setSealOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [toast, setToast] = useState(false);
 
   const allVerified = systems.every((s) => s.state === "Fully verified");
 
@@ -97,7 +99,10 @@ export function CaseWorkspace() {
 
           {/* linked request */}
           <div className="inv-card stack" style={{ gap: 6 }}>
-            <strong style={{ fontSize: 13 }}>Overview</strong>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+              <strong style={{ fontSize: 13 }}>Overview</strong>
+              <button className="btn sec cm-mini" onClick={() => setHistoryOpen(true)}><History size={13} /> Principal history</button>
+            </div>
             <div className="gr-ov-grid">
               <div><span className="gr-k">Complainant</span><span>{CASE.complainant} · {CASE.identifier}</span></div>
               <div><span className="gr-k">Channel</span><span>{CASE.channel}</span></div>
@@ -151,8 +156,38 @@ export function CaseWorkspace() {
 
       {raiseOpen && <RaiseTaskModal onClose={() => setRaiseOpen(false)} />}
       {closeOpen && <CloseModal verdictRecorded={verdictRecorded} allVerified={allVerified} responseSent={responseSent} onClose={() => setCloseOpen(false)} onDone={() => { setClosed(true); setCloseOpen(false); setSealOpen(true); }} onOverride={() => {}} />}
-      {denyOpen && <DenialComposer onClose={() => setDenyOpen(false)} onSend={() => { setResponseSent(true); setDenyOpen(false); setTab("Responses"); }} />}
+      {denyOpen && <DenialComposer onClose={() => setDenyOpen(false)} onSend={() => { setResponseSent(true); setToast(true); setDenyOpen(false); setTab("Responses"); }} />}
       {sealOpen && <SealModal onClose={() => setSealOpen(false)} onDone={() => { setSealed(true); setSealOpen(false); }} />}
+      {historyOpen && <HistoryPanel onClose={() => setHistoryOpen(false)} />}
+
+      {/* 4.4 — sent, with delay */}
+      {toast && (
+        <div className="gr-toast">
+          <Clock size={14} /> Response sends in 9:42
+          <button className="gr-toast-undo" onClick={() => { setResponseSent(false); setToast(false); }}><Undo2 size={13} /> Undo</button>
+          <button className="icon-btn" onClick={() => setToast(false)}><X size={14} /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 3.2 — Principal history side panel. */
+function HistoryPanel({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <aside className="mp-drawer" role="dialog" style={{ width: 420, maxWidth: "94vw" }}>
+        <div className="mp-drawer-head"><strong>Principal history · {CASE.complainant}</strong><button className="icon-btn" onClick={onClose}><X size={16} /></button></div>
+        <div className="mp-drawer-body stack" style={{ gap: 10, padding: 18, overflow: "auto" }}>
+          <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>{["Consents", "Requests", "Audit", "Processors"].map((f) => <span key={f} className="gr-samplechip" style={{ fontSize: 11 }}>{f}</span>)}</div>
+          <ul className="cm-timeline">
+            {PRINCIPAL_HISTORY.map((h, i) => (
+              <li key={i}><span className="cm-tl-dot" /><div className="stack" style={{ gap: 1, flex: 1 }}><span style={{ fontSize: 13 }}>{h.what}</span><span className="cell-sub">{h.t} · {h.type}</span></div><button className="icon-btn" title="Attach as evidence"><Paperclip size={14} /></button></li>
+            ))}
+          </ul>
+          <p className="cell-sub" style={{ margin: 0 }}>Attach any item to the case Evidence tab with its source and timestamp.</p>
+        </div>
+      </aside>
     </div>
   );
 }
@@ -287,11 +322,45 @@ function RaiseTaskModal({ onClose }: { onClose: () => void }) {
 
 /* ---- 3.5 Close with remedy (gated) ---- */
 function CloseModal({ verdictRecorded, allVerified, responseSent, onClose, onDone }: { verdictRecorded: boolean; allVerified: boolean; responseSent: boolean; onClose: () => void; onDone: () => void; onOverride: () => void }) {
+  const [override, setOverride] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [reason, setReason] = useState("");
+  const [evidence, setEvidence] = useState(false);
   const list = closeChecklist().map((c) => ({
     ...c,
     met: c.label.includes("Verdict") ? verdictRecorded : c.label.includes("systems") ? allVerified : c.label.includes("Response") ? responseSent : c.met,
   }));
   const allMet = list.every((c) => c.met);
+  const unmet = list.filter((c) => !c.met);
+
+  if (override) {
+    return (
+      <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <div className="modal std-modal" role="dialog" aria-modal="true" style={{ width: 560, maxWidth: "94vw" }}>
+          <div className="std-modal-head"><h3 style={{ margin: 0 }}>Request override · {CASE.id}</h3><button className="icon-btn" onClick={onClose}><X size={16} /></button></div>
+          <div className="std-modal-body stack" style={{ gap: 12 }}>
+            {sent ? (
+              <div className="cm-gate ok"><ShieldCheck size={16} /> Sent to Kavita Menon (DPO) for approval. Logged on the case.</div>
+            ) : (
+              <>
+                <div className="gr-panel"><span className="gr-k">Unmet item</span><div style={{ fontSize: 13, fontWeight: 600 }}>{unmet[0]?.label ?? "—"}</div></div>
+                <label className="gr-field"><span className="gr-lab">Reason (required)</span><textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Remedy delivered outside connected systems — signed shredding certificate, branch archive" /></label>
+                <button className={`gr-upload${evidence ? " done" : ""}`} onClick={() => setEvidence(true)}>{evidence ? <><Check size={15} /> shredding-certificate.pdf attached</> : <><ShieldCheck size={15} /> Attach evidence</>}</button>
+                <p className="cm-impact"><Lock size={13} /> Goes to Kavita Menon (DPO) — self-approval is blocked (segregation of duties).</p>
+              </>
+            )}
+          </div>
+          <div className="std-modal-foot">
+            {sent ? <button className="btn primary" onClick={onClose}>Done</button> : <>
+              <button className="btn" onClick={() => setOverride(false)}>Back</button>
+              <button className="btn primary" disabled={reason.trim().length < 5 || !evidence} onClick={() => setSent(true)}>Send for approval</button>
+            </>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="modal-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal std-modal" role="dialog" aria-modal="true" style={{ width: 560, maxWidth: "94vw" }}>
@@ -309,7 +378,7 @@ function CloseModal({ verdictRecorded, allVerified, responseSent, onClose, onDon
               </li>
             ))}
           </ul>
-          <p className="cell-sub" style={{ margin: 0 }}>Can’t meet an item? <a className="row-link">Request override</a> — routed to the DPO (the only bypass).</p>
+          <p className="cell-sub" style={{ margin: 0 }}>Can’t meet an item? <button className="row-link" onClick={() => setOverride(true)}>Request override</button> — routed to the DPO (the only bypass).</p>
         </div>
         <div className="std-modal-foot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!allMet} onClick={onDone}><Lock size={14} /> Close case</button></div>
       </div>

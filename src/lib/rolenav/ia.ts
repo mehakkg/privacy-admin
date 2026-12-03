@@ -71,6 +71,11 @@ export const MODULES: Module[] = [
     ],
   },
   {
+    key: "grievance-tasks", macro: "OPERATE", label: "Grievance tasks",
+    leafHref: "/grievance-tasks", leafAccess: acc("Full", "Full", "—", "—", "—"),
+    basis: "The GO's requests for a fact, evidence, an action or a ruling — answered once with evidence, landing back on the case (closes the Admin audit's Severity 4 & 5).",
+  },
+  {
     key: "breach", macro: "OPERATE", label: "Breach",
     basis: "CISO owns incident response (9 tasks). DPO is board-notification owner; Admin reads systems they run.",
     subs: [
@@ -193,6 +198,7 @@ export const ROLE_ORDER: Record<RoleKey, OrderItem[]> = {
   // 1 Admin — OPERATE → CONFIGURE → GOVERN → SETTINGS (baseline)
   admin: [
     { key: "rights-requests", badge: 7, badgeLabel: "open requests" },
+    { key: "grievance-tasks", badge: 3, badgeLabel: "grievance tasks" },
     { key: "breach", badge: 2, badgeLabel: "open incidents" },
     { key: "vendor-risk" },
     { key: "access", badge: 3, badgeLabel: "accounts flagged" },
@@ -220,6 +226,7 @@ export const ROLE_ORDER: Record<RoleKey, OrderItem[]> = {
     { key: "consent" },
     { key: "rights-requests" },
     { key: "grievances" },
+    { key: "grievance-tasks", badge: 1, badgeLabel: "ruling requested" },
     { key: "breach", badge: 1, badgeLabel: "72h clock (when live)" },
     { key: "vendor-risk" },
     { key: "settings" },
